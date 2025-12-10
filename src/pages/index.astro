@@ -1,0 +1,626 @@
+---
+// This page will be the main admin interface
+// Check authentication
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL || import.meta.env.SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+
+// In a real implementation, you'd check the session server-side
+// For now, we'll do client-side check
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Sender - Sing for Hope</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #f5f5f5;
+      padding: 20px 10px;
+      color: #333;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 10px;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 10px 5px;
+      }
+
+      .container {
+        padding: 0 5px;
+      }
+
+      table {
+        font-size: 14px;
+      }
+
+      th, td {
+        padding: 12px 8px;
+      }
+
+      th {
+        font-size: 11px;
+        padding: 14px 8px;
+      }
+    }
+
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      margin-bottom: 30px;
+      color: white;
+    }
+
+    header h1 {
+      color: white;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      color: rgba(255, 255, 255, 0.9);
+      margin: 0;
+    }
+
+
+    .upload-section {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+      border: 1px solid #e9ecef;
+    }
+
+    .upload-section h2 {
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+
+    input[type="file"] {
+      padding: 12px;
+      border: 2px dashed #667eea;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #f8f9ff;
+      transition: all 0.2s;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    input[type="file"]:hover {
+      border-color: #764ba2;
+      background: #f0f2ff;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #5568d3;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #4CAF50;
+    }
+
+    .btn-secondary:hover {
+      background: #45a049;
+    }
+
+    .btn-danger {
+      background: #f44336;
+    }
+
+    .btn-danger:hover {
+      background: #da190b;
+    }
+
+    .btn-small {
+      padding: 8px 16px;
+      font-size: 14px;
+      border-radius: 6px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      transition: all 0.2s;
+    }
+
+    .btn-small:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+
+    .adjudicators-section {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border: 1px solid #e9ecef;
+    }
+
+    .adjudicators-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .adjudicators-header h2 {
+      color: #333;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 8px;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      background: transparent;
+    }
+
+    th, td {
+      padding: 18px 16px;
+      text-align: left;
+    }
+
+    th {
+      background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+      font-weight: 600;
+      color: white;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      padding: 20px 16px;
+    }
+
+    th:first-child {
+      border-top-left-radius: 8px;
+    }
+
+    th:last-child {
+      border-top-right-radius: 8px;
+    }
+
+    tbody tr {
+      background: white;
+      transition: all 0.2s ease;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      margin-bottom: 8px;
+    }
+
+    tbody tr:hover {
+      background: #f8f9ff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+    }
+
+    tbody td {
+      border-bottom: none;
+    }
+
+    tbody td:first-child {
+      border-top-left-radius: 6px;
+      border-bottom-left-radius: 6px;
+    }
+
+    tbody td:last-child {
+      border-top-right-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: capitalize;
+      border: none;
+      cursor: default;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .status-badge:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+    }
+
+    .status-pending {
+      background: linear-gradient(135deg, #ffd89b 0%, #ffecd2 100%);
+      color: #856404;
+      border: 1px solid #ffc107;
+    }
+
+    .status-invitation_sent {
+      background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+      color: #0c5460;
+      border: 1px solid #17a2b8;
+    }
+
+    .status-accepted {
+      background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+      color: #155724;
+      border: 1px solid #28a745;
+    }
+
+    .status-declined {
+      background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+      color: #721c24;
+      border: 1px solid #dc3545;
+    }
+
+    .message {
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+    }
+
+    .message-success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .message-error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h1>Sing for Hope - Email Sender</h1>
+          <p>Manage adjudicator invitations and track responses</p>
+        </div>
+        <button id="logoutBtn" class="btn-danger" style="margin-top: 0;">Logout</button>
+      </div>
+    </header>
+
+    <div class="upload-section">
+      <h2>Upload CSV File</h2>
+      <p style="margin-bottom: 20px; color: #666;">
+        Upload a CSV file with columns: <code>email</code>, <code>first_name</code>, and <code>last_name</code>
+      </p>
+      <div class="file-input-wrapper">
+        <input type="file" id="csvFile" accept=".csv" />
+      </div>
+      <button id="uploadBtn">Upload CSV</button>
+      <div id="uploadMessage"></div>
+    </div>
+
+    <div class="adjudicators-section">
+      <div class="adjudicators-header">
+        <h2>Adjudicators</h2>
+        <button id="bulkSendBtn" class="btn-secondary" disabled>
+          Send All Pending Invitations
+        </button>
+      </div>
+      <div id="message"></div>
+      <table id="adjudicatorsTable">
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>First Name</th>
+            <th>Last Name</th>
+            <th>Status</th>
+            <th>First Email Sent</th>
+            <th>Last Email Sent</th>
+            <th>Responded At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adjudicatorsBody">
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+              Loading adjudicators...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let adjudicators = [];
+    let authChecked = false;
+
+    // Load adjudicators on page load
+    async function loadAdjudicators() {
+      try {
+        const response = await fetch('/api/adjudicators');
+        if (!response.ok) throw new Error('Failed to load adjudicators');
+        
+        adjudicators = await response.json();
+        renderAdjudicators();
+      } catch (error) {
+        showMessage('Error loading adjudicators: ' + error.message, 'error');
+        document.getElementById('adjudicatorsBody').innerHTML = 
+          '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #f44336;">Error loading data</td></tr>';
+      }
+    }
+
+    function renderAdjudicators() {
+      const tbody = document.getElementById('adjudicatorsBody');
+      
+      if (adjudicators.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 40px; color: #999;">No adjudicators found. Upload a CSV file to get started.</td></tr>';
+        document.getElementById('bulkSendBtn').disabled = true;
+        return;
+      }
+
+      const pendingCount = adjudicators.filter(a => a.status === 'pending').length;
+      document.getElementById('bulkSendBtn').disabled = pendingCount === 0;
+
+      const formatDate = (dateStr) => {
+        if (!dateStr) return '<span style="color: #999;">-</span>';
+        const date = new Date(dateStr);
+        return date.toLocaleDateString('en-US', { 
+          month: 'short', 
+          day: 'numeric', 
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      };
+
+      const statusLabels = {
+        'pending': 'Pending',
+        'invitation_sent': 'Invitation Sent',
+        'accepted': 'Accepted',
+        'declined': 'Declined'
+      };
+
+      tbody.innerHTML = adjudicators.map(adj => `
+        <tr>
+          <td style="font-weight: 500; color: #333;">${adj.email}</td>
+          <td style="color: #555;">${adj.first_name || '<span style="color: #999;">-</span>'}</td>
+          <td style="color: #555;">${adj.last_name || '<span style="color: #999;">-</span>'}</td>
+          <td><span class="status-badge status-${adj.status}">${statusLabels[adj.status] || adj.status}</span></td>
+          <td style="color: #666; font-size: 13px;">${formatDate(adj.date_first_email_sent)}</td>
+          <td style="color: #666; font-size: 13px;">${formatDate(adj.date_last_email_sent)}</td>
+          <td style="color: #666; font-size: 13px;">${formatDate(adj.responded_at)}</td>
+          <td class="actions">
+            ${adj.status === 'pending' ? `<button class="btn-small send-email-btn" data-id="${adj.id}">Send Invitation</button>` : '<span style="color: #999; font-size: 13px;">-</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function uploadCSV() {
+      const fileInput = document.getElementById('csvFile') as HTMLInputElement;
+      const file = fileInput.files?.[0];
+      const uploadBtn = document.getElementById('uploadBtn') as HTMLButtonElement;
+      const messageDiv = document.getElementById('uploadMessage');
+
+      if (!file) {
+        showMessage('Please select a CSV file', 'error', messageDiv);
+        return;
+      }
+
+      uploadBtn.disabled = true;
+      uploadBtn.innerHTML = 'Uploading... <span class="loading"></span>';
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await fetch('/api/upload-csv', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Upload failed');
+        }
+
+        showMessage(`Successfully uploaded ${data.count} adjudicator(s)`, 'success', messageDiv);
+        fileInput.value = '';
+        await loadAdjudicators();
+      } catch (error: any) {
+        showMessage('Error uploading CSV: ' + error.message, 'error', messageDiv);
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = 'Upload CSV';
+      }
+    }
+
+    async function sendEmail(id: string) {
+      try {
+        const response = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to send email');
+        }
+
+        showMessage('Invitation email sent successfully!', 'success');
+        await loadAdjudicators();
+      } catch (error: any) {
+        showMessage('Error sending email: ' + error.message, 'error');
+      }
+    }
+
+    async function sendBulkEmails() {
+      const bulkBtn = document.getElementById('bulkSendBtn') as HTMLButtonElement;
+      const originalText = bulkBtn.innerHTML;
+      
+      bulkBtn.disabled = true;
+      bulkBtn.innerHTML = 'Sending... <span class="loading"></span>';
+
+      try {
+        const response = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bulk: true }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to send emails');
+        }
+
+        showMessage(`Successfully sent ${data.sent} invitation(s). ${data.failed > 0 ? data.failed + ' failed.' : ''}`, 'success');
+        await loadAdjudicators();
+      } catch (error: any) {
+        showMessage('Error sending bulk emails: ' + error.message, 'error');
+      } finally {
+        bulkBtn.disabled = false;
+        bulkBtn.innerHTML = originalText;
+      }
+    }
+
+    function showMessage(message: string, type: 'success' | 'error', container?: HTMLElement) {
+      const messageDiv = container || document.getElementById('message');
+      if (!messageDiv) return;
+
+      messageDiv.innerHTML = `<div class="message message-${type}">${message}</div>`;
+      
+      setTimeout(() => {
+        messageDiv.innerHTML = '';
+      }, 5000);
+    }
+
+    // Check authentication
+    async function checkAuth() {
+      if (authChecked) return; // Prevent multiple checks
+      authChecked = true;
+      
+      try {
+        const response = await fetch('/api/auth/session');
+        if (!response.ok) {
+          window.location.replace('/login');
+          return;
+        }
+        
+        const data = await response.json();
+        
+        if (!data.authenticated) {
+          window.location.replace('/login');
+          return;
+        }
+        
+        // Load adjudicators if authenticated
+        loadAdjudicators();
+      } catch (error) {
+        console.error('Auth check error:', error);
+        window.location.replace('/login');
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.replace('/login');
+      } catch (error) {
+        window.location.replace('/login');
+      }
+    }
+
+    // Set up event listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      // Upload CSV button
+      const uploadBtn = document.getElementById('uploadBtn');
+      if (uploadBtn) {
+        uploadBtn.addEventListener('click', uploadCSV);
+      }
+
+      // Bulk send button
+      const bulkSendBtn = document.getElementById('bulkSendBtn');
+      if (bulkSendBtn) {
+        bulkSendBtn.addEventListener('click', sendBulkEmails);
+      }
+
+      // Logout button
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', handleLogout);
+      }
+
+      // Use event delegation for dynamically generated send email buttons
+      document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        if (target.classList.contains('send-email-btn')) {
+          const id = target.getAttribute('data-id');
+          if (id) {
+            sendEmail(id);
+          }
+        }
+      });
+    });
+
+    // Initialize
+    checkAuth();
+  </script>
+</body>
+</html>

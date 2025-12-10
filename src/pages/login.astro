@@ -1,0 +1,277 @@
+---
+// Login page using Supabase Auth
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Sing for Hope</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .login-container {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 400px;
+    }
+
+    h1 {
+      color: #667eea;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    p {
+      color: #666;
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: #333;
+      font-weight: 500;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 16px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 5px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #5568d3;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .message {
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+    }
+
+    .message-error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h1>Sing for Hope</h1>
+    <p>Email Sender Admin</p>
+    
+    <div id="message"></div>
+    
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required autocomplete="email" />
+      </div>
+      
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password" />
+      </div>
+      
+      <button type="submit" id="loginBtn">Login</button>
+    </form>
+  </div>
+
+  <script>
+    // Global error handler
+    window.addEventListener('error', (event) => {
+      console.error('Global error:', event.error);
+      const messageDiv = document.getElementById('message');
+      if (messageDiv) {
+        messageDiv.innerHTML = `<div class="message message-error">Error: ${event.error?.message || 'An error occurred'}</div>`;
+      }
+    });
+
+    // Auto-fill from URL params if present
+    const urlParams = new URLSearchParams(window.location.search);
+    const emailParam = urlParams.get('email');
+    const passwordParam = urlParams.get('password');
+    
+    if (emailParam) {
+      const emailInput = document.getElementById('email') as HTMLInputElement;
+      if (emailInput) emailInput.value = decodeURIComponent(emailParam);
+    }
+    
+    if (passwordParam) {
+      const passwordInput = document.getElementById('password') as HTMLInputElement;
+      if (passwordInput) passwordInput.value = decodeURIComponent(passwordParam);
+    }
+
+    let sessionChecked = false;
+    
+    // Check if already logged in
+    async function checkSession() {
+      if (sessionChecked) return;
+      sessionChecked = true;
+      
+      try {
+        const response = await fetch('/api/auth/session');
+        if (!response.ok) {
+          return;
+        }
+        
+        const data = await response.json();
+        if (data.authenticated) {
+          window.location.replace('/');
+          return;
+        }
+      } catch (error) {
+        console.error('Session check error:', error);
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      
+      console.log('Login form submitted');
+      
+      const loginBtn = document.getElementById('loginBtn') as HTMLButtonElement;
+      const messageDiv = document.getElementById('message');
+      const emailInput = document.getElementById('email') as HTMLInputElement;
+      const passwordInput = document.getElementById('password') as HTMLInputElement;
+      
+      const email = emailInput?.value?.trim() || '';
+      const password = passwordInput?.value?.trim() || '';
+
+      if (!email || !password) {
+        if (messageDiv) {
+          messageDiv.innerHTML = `<div class="message message-error">Please enter both email and password</div>`;
+        }
+        return;
+      }
+
+      loginBtn.disabled = true;
+      loginBtn.innerHTML = 'Logging in... <span class="loading"></span>';
+      if (messageDiv) messageDiv.innerHTML = '';
+
+      try {
+        console.log('Sending login request for:', email);
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+          credentials: 'include', // Important for cookies
+        });
+
+        console.log('Response status:', response.status);
+        const data = await response.json();
+        console.log('Login response data:', data);
+
+        if (!response.ok) {
+          console.error('Login failed:', data.error);
+          throw new Error(data.error || 'Login failed');
+        }
+
+        console.log('Login successful, waiting for cookies...');
+        
+        // Wait a bit for cookies to be set
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Verify session
+        console.log('Verifying session...');
+        const sessionCheck = await fetch('/api/auth/session', {
+          credentials: 'include',
+        });
+        const sessionData = await sessionCheck.json();
+        console.log('Session check result:', sessionData);
+        
+        if (sessionData.authenticated) {
+          console.log('Session verified, redirecting...');
+          window.location.replace('/');
+        } else {
+          throw new Error('Session not set. Please check browser console for details.');
+        }
+      } catch (error: any) {
+        console.error('Login error:', error);
+        if (messageDiv) {
+          messageDiv.innerHTML = `<div class="message message-error">${error.message || 'Login failed. Please check your credentials and try again.'}</div>`;
+        }
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = 'Login';
+      }
+    }
+
+    // Set up form handler
+    const form = document.getElementById('loginForm');
+    if (form) {
+      form.addEventListener('submit', handleLogin);
+    }
+
+    // Check session on load
+    checkSession();
+  </script>
+</body>
+</html>
+
